@@ -1,0 +1,8 @@
+Package: luci-app-supermicro-x11-control
+Version: 1.0.4-1
+Architecture: all
+Maintainer: x8434
+Section: luci
+Priority: optional
+Depends: libc, uhttpd, luci-base, luci-compat
+Description: Independent Supermicro X11 IPMI control dashboard for iStoreOS/OpenWrt

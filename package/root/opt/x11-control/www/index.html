@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <title>超微 X11 Control</title>
+  <link rel="stylesheet" href="/assets/style.css?v=3">
+</head>
+<body>
+  <div id="login-view" class="auth-shell">
+    <form id="login-form" class="auth-panel">
+      <div class="brand-mark">X11</div>
+      <p class="eyebrow">SUPERMICRO REMOTE OPS</p>
+      <h1>服务器控制台</h1>
+      <p class="muted">安全访问电源、传感器与风扇策略</p>
+      <label>账号<input name="username" autocomplete="username" required></label>
+      <label>密码<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary wide" type="submit">登录控制台</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </div>
+
+  <div id="app-view" class="app hidden">
+    <aside>
+      <div class="logo"><span>超微 X11</span><b>Control</b></div>
+      <nav>
+        <a class="active" href="#overview">总览</a>
+        <a href="#fans">风扇控制</a>
+        <a href="#power">电源操作</a>
+        <a href="#audit">审计日志</a>
+      </nav>
+      <div class="aside-foot">
+        <span id="connection-dot" class="dot"></span>
+        <span id="connection-label">正在连接</span>
+      </div>
+    </aside>
+
+    <main>
+      <header>
+        <div><p class="eyebrow">X11SSH-F · IPMI OPERATIONS</p><h1>服务器状态</h1></div>
+        <div class="header-actions"><span id="updated-at" class="muted"></span><button id="refresh-btn" class="ghost">刷新</button><button id="logout-btn" class="ghost">退出</button></div>
+      </header>
+
+      <section id="overview" class="hero-grid">
+        <article class="power-summary">
+          <p class="section-label">主机电源</p>
+          <div class="power-line"><span id="power-icon" class="power-icon">●</span><strong id="power-state">检查中</strong></div>
+          <p class="muted">IPMI <span id="ipmi-host">—</span></p>
+        </article>
+        <article><p class="section-label">最高温度</p><div id="max-temp" class="metric">—</div><p class="muted">实时传感器</p></article>
+        <article><p class="section-label">平均风扇</p><div id="avg-fan" class="metric">—</div><p class="muted">RPM</p></article>
+      </section>
+
+      <section id="power" class="panel danger-zone">
+        <div class="section-head"><div><p class="eyebrow">POWER CONTROL</p><h2>电源操作</h2></div><span class="muted">操作前请确认虚拟机状态</span></div>
+        <div class="power-actions">
+          <button data-power="power_on">开机</button>
+          <button data-power="power_soft">正常关机</button>
+          <button data-power="power_reset">重启</button>
+          <button data-power="power_cycle">电源循环</button>
+          <button data-power="power_off" class="danger">强制断电</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-head"><div><p class="eyebrow">TELEMETRY</p><h2>传感器</h2></div><span class="muted">每 15 秒刷新</span></div>
+        <div class="sensor-layout">
+          <div><h3>风扇转速</h3><div id="fan-sensors" class="sensor-grid"></div></div>
+          <div><h3>温度</h3><div id="temp-sensors" class="sensor-grid"></div></div>
+        </div>
+      </section>
+
+      <section id="fans" class="panel">
+        <div class="section-head"><div><p class="eyebrow">COOLING</p><h2>风扇策略</h2></div><span class="safe-note">最低限制 20%</span></div>
+        <div class="presets">
+          <button data-preset="quiet">静音 30%</button>
+          <button data-preset="balanced">均衡 40/45%</button>
+          <button data-preset="cooling">强冷 70/75%</button>
+          <button data-preset="full">全速 100%</button>
+        </div>
+        <div class="fan-controls">
+          <div class="fan-control"><div><h3>区域 1</h3><p>FAN1–FAN4</p></div><input id="zone0" type="range" min="20" max="100" value="40"><output id="zone0-value">40%</output><button data-zone="0">应用</button></div>
+          <div class="fan-control"><div><h3>区域 2</h3><p>FANA / FANB</p></div><input id="zone1" type="range" min="20" max="100" value="45"><output id="zone1-value">45%</output><button data-zone="1">应用</button></div>
+        </div>
+      </section>
+
+      <section id="audit" class="panel">
+        <div class="section-head"><div><p class="eyebrow">AUDIT</p><h2>最近操作</h2></div></div>
+        <pre id="audit-log">暂无记录</pre>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/assets/app.js?v=6"></script>
+</body>
+</html>

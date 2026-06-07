@@ -1,0 +1,59 @@
+#!/bin/sh
+. "$(dirname "$0")/lib.sh"
+require_auth
+
+power="$(ipmi chassis power status)"
+power_rc=$?
+if [ "$power_rc" -eq 0 ]; then
+	case "$power" in
+		*'is on'*) power_state="on" ;;
+		*'is off'*) power_state="off" ;;
+		*) power_state="unknown" ;;
+	esac
+	connection=true
+else
+	power_state="unreachable"
+	connection=false
+fi
+
+fans="$(ipmi sdr type fan)"
+temps="$(ipmi sdr type temperature)"
+
+zone_percent() {
+	raw="$(ipmi raw 0x30 0x70 0x66 0x00 "$1")"
+	hex="$(printf '%s' "$raw" | tr -d ' \r\n')"
+	case "$hex" in
+		''|*[!0-9a-fA-F]*) printf 'null' ;;
+		*) printf '%d' "$((0x$hex))" ;;
+	esac
+}
+
+zone0="$(zone_percent 0x00)"
+zone1="$(zone_percent 0x01)"
+
+sensor_json() {
+	printf '%s\n' "$1" | awk -F'|' '
+		BEGIN { printf "["; first=1 }
+		NF >= 5 {
+			name=$1; status=$3; value=$5
+			gsub(/^[ \t]+|[ \t]+$/, "", name)
+			gsub(/^[ \t]+|[ \t]+$/, "", value)
+			gsub(/^[ \t]+|[ \t]+$/, "", status)
+			gsub(/\\/, "\\\\", name); gsub(/"/, "\\\"", name)
+			gsub(/\\/, "\\\\", value); gsub(/"/, "\\\"", value)
+			gsub(/\\/, "\\\\", status); gsub(/"/, "\\\"", status)
+			if (!first) printf ","
+			printf "{\"name\":\"%s\",\"value\":\"%s\",\"status\":\"%s\"}", name, value, status
+			first=0
+		}
+		END { printf "]" }
+	'
+}
+
+json_header
+printf '{"ok":true,"connected":%s,"power":"%s","csrf":"%s","host":"%s","fans":' \
+	"$connection" "$power_state" "$SESSION_TOKEN" "$(json_escape "$IPMI_HOST")"
+sensor_json "$fans"
+printf ',"temperatures":'
+sensor_json "$temps"
+printf ',"fanZones":[%s,%s]}\n' "$zone0" "$zone1"

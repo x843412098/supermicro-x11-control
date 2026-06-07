@@ -1,0 +1,42 @@
+#!/bin/sh
+. "$(dirname "$0")/lib.sh"
+
+[ "${REQUEST_METHOD:-}" = "POST" ] || fail_json "405 Method Not Allowed" "仅允许 POST"
+load_config
+read_body
+
+username="$(form_value username)"
+password="$(form_value password)"
+remote="${REMOTE_ADDR:-unknown}"
+rate_file="/tmp/x11-control-login-$(printf '%s' "$remote" | tr -c 'A-Za-z0-9' '_')"
+now="$(date +%s)"
+attempts=0
+window="$now"
+if [ -f "$rate_file" ]; then
+	read -r attempts window <"$rate_file"
+fi
+if [ "$((now - window))" -gt 300 ]; then
+	attempts=0
+	window="$now"
+fi
+[ "$attempts" -lt 8 ] || fail_json "429 Too Many Requests" "登录尝试过多，请稍后再试"
+
+candidate="$(sha256_text "$AUTH_SALT:$password")"
+if [ "$username" != "$AUTH_USER" ] || [ "$candidate" != "$AUTH_HASH" ]; then
+	attempts="$((attempts + 1))"
+	printf '%s %s\n' "$attempts" "$window" >"$rate_file"
+	audit "login" "failed"
+	fail_json "401 Unauthorized" "账号或密码错误"
+fi
+
+rm -f "$rate_file"
+purge_sessions
+token="$(random_hex)"
+expires="$((now + 1800))"
+printf '%s\n' "$expires" >"$SESSION_DIR/$token"
+chmod 600 "$SESSION_DIR/$token"
+audit "login" "ok"
+printf 'Set-Cookie: x11_session=%s; Path=/; HttpOnly; SameSite=Strict\r\n' "$token"
+json_header
+printf '{"ok":true}\n'
+

@@ -1,0 +1,7 @@
+#!/bin/sh
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+/etc/init.d/x11-control stop 2>/dev/null || true
+/etc/init.d/x11-control disable 2>/dev/null || true
+rm -rf /tmp/luci-indexcache /tmp/luci-modulecache
+exit 0
+

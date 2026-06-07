@@ -1,0 +1,22 @@
+#!/bin/sh
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+
+chmod 755 /etc/init.d/x11-control /usr/libexec/x11-control-apply
+find /opt/x11-control/www/cgi-bin -type f -exec chmod 755 {} \;
+chmod 640 /opt/x11-control/www/cgi-bin/lib.sh
+
+if [ -r /etc/x11-control/config ]; then
+	host="$(sed -n "s/^IPMI_HOST='\(.*\)'$/\1/p" /etc/x11-control/config | head -n1)"
+	user="$(sed -n "s/^IPMI_USER='\(.*\)'$/\1/p" /etc/x11-control/config | head -n1)"
+	password="$(sed -n "s/^IPMI_PASSWORD='\(.*\)'$/\1/p" /etc/x11-control/config | head -n1)"
+	[ -n "$host" ] && uci set x11-control.main.ipmi_host="$host"
+	[ -n "$user" ] && uci set x11-control.main.ipmi_user="$user"
+	[ -n "$password" ] && uci set x11-control.main.ipmi_password="$password"
+	uci commit x11-control
+fi
+
+/etc/init.d/x11-control enable
+/etc/init.d/x11-control restart
+rm -rf /tmp/luci-indexcache /tmp/luci-modulecache
+exit 0
+

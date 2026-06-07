@@ -1,0 +1,73 @@
+#!/bin/sh
+set -eu
+
+UCI_SECTION="x11-control.main"
+APP_CONFIG="/etc/x11-control/config"
+
+get_uci() {
+	uci -q get "$UCI_SECTION.$1" || true
+}
+
+quote_shell() {
+	printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+host="$(get_uci ipmi_host)"
+user="$(get_uci ipmi_user)"
+password="$(get_uci ipmi_password)"
+port="$(get_uci web_port)"
+web_user="$(get_uci web_user)"
+new_web_password="$(get_uci web_password)"
+
+case "$host" in ''|*[!0-9a-fA-F:.]*) echo "Invalid IPMI host"; exit 1 ;; esac
+case "$port" in ''|*[!0-9]*) echo "Invalid port"; exit 1 ;; esac
+[ "$port" -ge 1 ] && [ "$port" -le 65535 ] || { echo "Invalid port"; exit 1; }
+[ -n "$user" ] && [ -n "$password" ] && [ -n "$web_user" ] || {
+	echo "Required settings are missing"
+	exit 1
+}
+
+old_salt=""
+old_hash=""
+if [ -r "$APP_CONFIG" ]; then
+	old_salt="$(sed -n "s/^AUTH_SALT='\(.*\)'$/\1/p" "$APP_CONFIG" | head -n1)"
+	old_hash="$(sed -n "s/^AUTH_HASH='\(.*\)'$/\1/p" "$APP_CONFIG" | head -n1)"
+fi
+
+if [ -n "$new_web_password" ]; then
+	salt="$(hexdump -n 16 -e '16/1 "%02x"' /dev/urandom)"
+	hash="$(printf '%s' "$salt:$new_web_password" | sha256sum | awk '{print $1}')"
+	uci -q delete "$UCI_SECTION.web_password"
+	uci commit x11-control
+elif [ -n "$old_salt" ] && [ -n "$old_hash" ]; then
+	salt="$old_salt"
+	hash="$old_hash"
+else
+	echo "Set a web password before starting the service"
+	exit 1
+fi
+
+mkdir -p /etc/x11-control
+{
+	echo "IPMI_HOST=$(quote_shell "$host")"
+	echo "IPMI_USER=$(quote_shell "$user")"
+	echo "IPMI_PASSWORD=$(quote_shell "$password")"
+	echo "IPMI_INTERFACE='lanplus'"
+	echo "AUTH_USER=$(quote_shell "$web_user")"
+	echo "AUTH_SALT=$(quote_shell "$salt")"
+	echo "AUTH_HASH=$(quote_shell "$hash")"
+} >"$APP_CONFIG"
+chmod 600 "$APP_CONFIG"
+
+/etc/init.d/x11-control stop
+
+# procd stop is asynchronous on some iStoreOS builds. Wait for the dedicated
+# uhttpd instance to release its socket before starting the new port.
+i=0
+while pgrep -f "uhttpd.*-h /opt/x11-control/www" >/dev/null 2>&1; do
+	i=$((i + 1))
+	[ "$i" -ge 20 ] && break
+	sleep 1
+done
+
+/etc/init.d/x11-control start

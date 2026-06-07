@@ -1,0 +1,53 @@
+#!/bin/sh
+. "$(dirname "$0")/lib.sh"
+require_auth
+[ "${REQUEST_METHOD:-}" = "POST" ] || fail_json "405 Method Not Allowed" "仅允许 POST"
+read_body
+require_csrf
+
+action="$(form_value action)"
+case "$action" in
+	power_on) output="$(ipmi chassis power on)"; rc=$? ;;
+	power_soft) output="$(ipmi chassis power soft)"; rc=$? ;;
+	power_reset) output="$(ipmi chassis power reset)"; rc=$? ;;
+	power_cycle) output="$(ipmi chassis power cycle)"; rc=$? ;;
+	power_off) output="$(ipmi chassis power off)"; rc=$? ;;
+	fan)
+		zone="$(form_value zone)"
+		percent="$(form_value percent)"
+		case "$zone" in 0|1) ;; *) fail_json "400 Bad Request" "无效风扇区域" ;; esac
+		case "$percent" in ''|*[!0-9]*) fail_json "400 Bad Request" "无效转速" ;; esac
+		[ "$percent" -ge 20 ] && [ "$percent" -le 100 ] ||
+			fail_json "400 Bad Request" "转速必须在 20–100% 之间"
+		hex="$(printf '0x%02x' "$percent")"
+		output="$(ipmi raw 0x30 0x70 0x66 0x01 "0x0$zone" "$hex")"
+		rc=$?
+		action="fan_zone_${zone}_${percent}"
+		;;
+	preset)
+		preset="$(form_value preset)"
+		case "$preset" in
+			quiet) z0=30; z1=30 ;;
+			balanced) z0=40; z1=45 ;;
+			cooling) z0=70; z1=75 ;;
+			full) z0=100; z1=100 ;;
+			*) fail_json "400 Bad Request" "无效预设" ;;
+		esac
+		ipmi raw 0x30 0x70 0x66 0x01 0x00 "$(printf '0x%02x' "$z0")" >/dev/null
+		rc0=$?
+		output="$(ipmi raw 0x30 0x70 0x66 0x01 0x01 "$(printf '0x%02x' "$z1")")"
+		rc1=$?
+		[ "$rc0" -eq 0 ] && [ "$rc1" -eq 0 ]; rc=$?
+		action="preset_$preset"
+		;;
+	*) fail_json "400 Bad Request" "未知操作" ;;
+esac
+
+if [ "$rc" -eq 0 ]; then
+	audit "$action" "ok"
+	json_header
+	printf '{"ok":true,"message":"操作已发送"}\n'
+else
+	audit "$action" "failed"
+	fail_json "502 Bad Gateway" "IPMI 操作失败：$(json_escape "$output")"
+fi

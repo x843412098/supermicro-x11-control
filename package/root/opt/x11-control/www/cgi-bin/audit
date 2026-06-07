@@ -1,0 +1,14 @@
+#!/bin/sh
+. "$(dirname "$0")/lib.sh"
+require_auth
+
+json_header
+printf '{"ok":true,"entries":['
+first=1
+tail -n 40 "$AUDIT_LOG" 2>/dev/null | while IFS= read -r line; do
+	[ "$first" -eq 1 ] || printf ','
+	printf '"%s"' "$(json_escape "$line")"
+	first=0
+done
+printf ']}\n'
+

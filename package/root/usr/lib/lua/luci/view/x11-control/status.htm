@@ -1,0 +1,38 @@
+<%
+local sys = require "luci.sys"
+local http = require "luci.http"
+local uci = require "luci.model.uci".cursor()
+local ipmitool = sys.call("command -v ipmitool >/dev/null 2>&1") == 0
+local running = sys.call("/etc/init.d/x11-control status >/dev/null 2>&1") == 0
+local port = uci:get("x11-control", "main", "web_port") or "8443"
+local host = http.getenv("HTTP_HOST") or ""
+host = host:gsub(":%d+$", "")
+%>
+
+<div class="cbi-section">
+	<div class="cbi-value">
+		<label class="cbi-value-title">Web 服务</label>
+		<div class="cbi-value-field">
+			<strong style="color:<%=running and "#2ea44f" or "#d73a49"%>">
+				<%=running and "运行中" or "未运行"%>
+			</strong>
+			&nbsp;
+			<a class="btn cbi-button cbi-button-action" target="_blank"
+			   href="http://<%=host%>:<%=port%>/">打开控制台</a>
+		</div>
+	</div>
+
+	<div class="cbi-value">
+		<label class="cbi-value-title">ipmitool</label>
+		<div class="cbi-value-field">
+			<strong style="color:<%=ipmitool and "#2ea44f" or "#d73a49"%>">
+				<%=ipmitool and "已安装" or "未安装"%>
+			</strong>
+			<% if not ipmitool then %>
+			<p>请通过 SSH 执行：<code>opkg update && opkg install ipmitool</code></p>
+			<p>安装完成后刷新本页。为避免网页请求超时，安装操作不会在后台自动执行。</p>
+			<% end %>
+		</div>
+	</div>
+</div>
+

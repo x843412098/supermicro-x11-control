@@ -1,0 +1,12 @@
+#!/bin/sh
+. "$(dirname "$0")/lib.sh"
+require_auth
+
+config_ready=false
+ipmitool_ready=false
+[ -r "$CONFIG_FILE" ] && config_ready=true
+command -v ipmitool >/dev/null 2>&1 && ipmitool_ready=true
+
+json_header
+printf '{"ok":true,"config":%s,"ipmitool":%s,"service":"ready"}\n' \
+	"$config_ready" "$ipmitool_ready"

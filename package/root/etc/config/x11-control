@@ -1,0 +1,8 @@
+config x11-control 'main'
+	option ipmi_host '192.168.3.200'
+	option ipmi_user 'ADMIN'
+	option ipmi_password ''
+	option web_port '8443'
+	option web_user 'admin'
+	option web_password ''
+
